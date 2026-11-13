@@ -14,60 +14,94 @@
 // user made header files
 #include "ultrasonic.h"
 #include "irsensor.h"
+#include "system_init.h"
 
-void initalisation();
+
+uint32_t timeStartms = HAL_GetTick(); // Get the initial start time
 
 int main(void){
+    // I MUST REFACTORISE! cause this is layed out like shit.
 
     initalisation();
 
     YEEP144_DCMotor_Init();
 
-    // Useful functions to read about
-    // HAL_I2C_Master_Transmit(&hi2c1, 0xEE, (uint8_t*)"Hello", 5, HAL_MAX_DELAY); // Transmit "Hello" to the I2C device at address 0x50
-    // I2C_MUX_ADDR
+    // Store character data sent to program from UART
+    uint8_t RxData[32] = {0};
+
 
     // Initialization  starts here (before the while loop)
     // 0 - 4095 is the range of values 0 being 0 and 4095 being 100%
+    // This is also represented by the DCMOTOR_MIN_SPEED & DCMOTOR_MAX_SPEED
     // also there is values for min and max speed. if required to do so, go from min to max to have fluid motion
+    
+    // Always good principal to start the robot at speed 0 -> make this in the initalisation function.
     YEEP144_DCMotor_SetSpeed(DCMOTOR3, DCMOTOR_MIN_SPEED);
     YEEP144_DCMotor_SetSpeed(DCMOTOR4, DCMOTOR_MIN_SPEED);
 
-    YEEP144_DCMotor_SetDirection(DCMOTOR3, 1);
-    YEEP144_DCMotor_SetDirection(DCMOTOR4, 2);
+    // DCMOTOR_CCW on left side is forward
+    // DCMOTOR_CW on right side is forward (opposite will do the opposite)
+    YEEP144_DCMotor_SetDirection(DCMOTOR3, DCMOTOR_STOP);
+    YEEP144_DCMotor_SetDirection(DCMOTOR4, DCMOTOR_STOP);
 
     YEEP144_DebugUART_printf("time,IR0,US1,US2\r\n");
     while(1) {
 
-        // Program loop
+        // RecieveToIdle() function requires a variable to which it can place 
+        // the resize of the received data
+        uint16_t RxLen = 0;
+
+        // last value acts as a 1 second buffer, so dont need to do a delay
+        uint8_t err = HAL_UARTEx_ReceiveToIdle(&huart3, RxData, 32, &RxLen, 1000);
+
+        switch(RxData[0]) {
+            case ' ': // Stop with space
+                YEEP144_DCMotor_SetSpeed(DCMOTOR3, 0);
+                YEEP144_DCMotor_SetSpeed(DCMOTOR4, 0);
+                YEEP144_DCMotor_SetDirection(DCMOTOR3, DCMOTOR_STOP);
+                YEEP144_DCMotor_SetDirection(DCMOTOR3, DCMOTOR_STOP);
+                break;
+            case 's': // Reverse with 's'
+                YEEP144_DCMotor_SetSpeed(DCMOTOR3, DCMOTOR_MAX_SPEED/2);
+                YEEP144_DCMotor_SetSpeed(DCMOTOR4, DCMOTOR_MAX_SPEED/2);
+                YEEP144_DCMotor_SetDirection(DCMOTOR3, DCMOTOR_CW);
+                YEEP144_DCMotor_SetDirection(DCMOTOR4, DCMOTOR_CCW);
+                break;
+            case 'w': // Forward with 'w'
+                YEEP144_DCMotor_SetSpeed(DCMOTOR3, DCMOTOR_MAX_SPEED/2);
+                YEEP144_DCMotor_SetSpeed(DCMOTOR4, DCMOTOR_MAX_SPEED/2);
+                YEEP144_DCMotor_SetDirection(DCMOTOR3, DCMOTOR_CCW);
+                YEEP144_DCMotor_SetDirection(DCMOTOR4, DCMOTOR_CW);
+                break;
+            case 'a': // Left with 'a'
+                YEEP144_DCMotor_SetSpeed(DCMOTOR3, DCMOTOR_MAX_SPEED/2);
+                YEEP144_DCMotor_SetSpeed(DCMOTOR4, DCMOTOR_MAX_SPEED/2);
+                YEEP144_DCMotor_SetDirection(DCMOTOR3, DCMOTOR_CW);
+                YEEP144_DCMotor_SetDirection(DCMOTOR4, DCMOTOR_CW);
+                break;
+            case 'd': // Right with 'd'
+                YEEP144_DCMotor_SetSpeed(DCMOTOR3, DCMOTOR_MAX_SPEED/2);
+                YEEP144_DCMotor_SetSpeed(DCMOTOR4, DCMOTOR_MAX_SPEED/2);
+                YEEP144_DCMotor_SetDirection(DCMOTOR3, DCMOTOR_CCW);
+                YEEP144_DCMotor_SetDirection(DCMOTOR4, DCMOTOR_CCW);
+                break;
+        }
+
+
         float distanceIR0 = IrSensorReadings();
 
         float US1dist = UltrasonicReadings(0);
         
-        HAL_Delay(50);
+        HAL_Delay(10);
 
         float US2dist = UltrasonicReadings(1);
         
         // adds a time measurement to the program
         float timeRun = (float)HAL_GetTick() / 1000.0;
 
-        YEEP144_DebugUART_printf("%f,%f,%f,%f\r\n", 
-            timeRun, distanceIR0, US1dist, US2dist);
+        //YEEP144_DebugUART_printf("%f,%f,%f,%f\r\n", 
+        //    timeRun, distanceIR0, US1dist, US2dist);
 
-        HAL_Delay(1000); // wait 1 second
     }
 
-}
-
-void initalisation() {
-
-    YEEP144_Init();
-    YEEP144_DebugUART_Init(); // connects and allows debugging
-
-    YEEP144_I2C_Init(); // Allows for I2C communication with the YEEP144 (standard 100kHz operation)
-    YEEP144_I2C_MuxSelect(0); // Selects the I2C MUX channel 0 (default) (goes  through values 0 - 4)
-
-    YEEP144_Ultrasonic1_Init();
-    YEEP144_Ultrasonic2_Init();
-    
 }

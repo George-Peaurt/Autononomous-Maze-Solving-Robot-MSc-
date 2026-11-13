@@ -1,8 +1,8 @@
 #include "system_init.h"
 #include "YEEP144.h"
-#include "YEEP144_I2C.h"
 #include "YEEP144_DebugUART.h"
-#include "YEEP144_HCSR04.h"
+#include "irsensor.h"
+#include "ultrasonic.h"
 
 // Clean initalisation, will break it down into each seperate file
 // to make it even cleaner and keep all the header files into their own seperate spaces.
@@ -11,13 +11,9 @@ void initalisation(void) {
     YEEP144_Init();
     YEEP144_DebugUART_Init();
 
-    // Initalising the I2C.
-    YEEP144_I2C_Init();
-    YEEP144_I2C_MuxSelect(0);
+    IrInitalisation();
 
-    // Initalising the Ultrasonic sensors.
-    YEEP144_Ultrasonic1_Init();
-    YEEP144_Ultrasonic2_Init();
+    UltrasonicInitalisation();
 
     // For any other initalisations that are required by the YEEP section.
 }

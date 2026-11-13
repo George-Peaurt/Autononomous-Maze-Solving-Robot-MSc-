@@ -3,4 +3,6 @@
 
 float IrSensorReadings();
 
+float IrInitalisation();
+
 #endif

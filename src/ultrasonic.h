@@ -3,4 +3,6 @@
 
 float UltrasonicReadings(int ultrasonicToRead);
 
+float UltrasonicInitalisation();
+
 #endif
