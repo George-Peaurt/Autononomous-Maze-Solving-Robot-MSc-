@@ -54,6 +54,8 @@ int main(void){
         // last value acts as a 1 second buffer, so dont need to do a delay
         uint8_t err = HAL_UARTEx_ReceiveToIdle(&huart3, RxData, 32, &RxLen, 1000);
 
+        // Smooth out the movement for the robot. 
+        // Change the speed dynamically, then add feedback from sensors, say if the sensor is getting closer within a range slow donw
         switch(RxData[0]) {
             case ' ': // Stop with space
                 YEEP144_DCMotor_SetSpeed(DCMOTOR3, 0);
@@ -86,8 +88,8 @@ int main(void){
                 YEEP144_DCMotor_SetDirection(DCMOTOR4, DCMOTOR_CCW);
                 break;
         }
-
-
+        // Move this section to the top. So that the reading for anyone but my ass can understand it.
+        
         float distanceIR0 = IrSensorReadings();
 
         float US1dist = UltrasonicReadings(0);
