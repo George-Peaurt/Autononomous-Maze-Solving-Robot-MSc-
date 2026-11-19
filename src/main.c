@@ -16,36 +16,28 @@
 #include "irsensor.h"
 #include "system_init.h"
 
-
-uint32_t timeStartms = HAL_GetTick(); // Get the initial start time
-
+uint32_t timeStartms = 0;
 int main(void){
-    // I MUST REFACTORISE! cause this is layed out like shit.
-
-    initalisation();
-
-    YEEP144_DCMotor_Init();
-
-    // Store character data sent to program from UART
+    timeStartms = HAL_GetTick(); // Get the initial start time
+    // Initalisation statements
+    Initalisation();
+    YEEP144_Encoder3_Init();
+    YEEP144_Encoder4_Init();
     uint8_t RxData[32] = {0};
 
-
-    // Initialization  starts here (before the while loop)
-    // 0 - 4095 is the range of values 0 being 0 and 4095 being 100%
-    // This is also represented by the DCMOTOR_MIN_SPEED & DCMOTOR_MAX_SPEED
-    // also there is values for min and max speed. if required to do so, go from min to max to have fluid motion
-    
-    // Always good principal to start the robot at speed 0 -> make this in the initalisation function.
-    YEEP144_DCMotor_SetSpeed(DCMOTOR3, DCMOTOR_MIN_SPEED);
-    YEEP144_DCMotor_SetSpeed(DCMOTOR4, DCMOTOR_MIN_SPEED);
-
-    // DCMOTOR_CCW on left side is forward
-    // DCMOTOR_CW on right side is forward (opposite will do the opposite)
-    YEEP144_DCMotor_SetDirection(DCMOTOR3, DCMOTOR_STOP);
-    YEEP144_DCMotor_SetDirection(DCMOTOR4, DCMOTOR_STOP);
+    // Initalise current speed and set speed
+    uint16_t currentSpeed = 0;
+    uint16_t setSpeed = 0;
 
     YEEP144_DebugUART_printf("time,IR0,US1,US2\r\n");
     while(1) {
+
+        float distanceIR0 = IrSensorReadings();
+        float US1dist = UltrasonicReadings(0);
+        
+        HAL_Delay(10);
+
+        float US2dist = UltrasonicReadings(1);
 
         // RecieveToIdle() function requires a variable to which it can place 
         // the resize of the received data
@@ -90,20 +82,20 @@ int main(void){
         }
         // Move this section to the top. So that the reading for anyone but my ass can understand it.
         
-        float distanceIR0 = IrSensorReadings();
+        uint32_t timeCurrentms = HAL_GetTick();
+        // Find the elapsed time since the last iteration
+        uint32_t timeElapsedms = (timeCurrentms - timeStartms);
+        if (timeElapsedms > 1000) {
+            timeStartms = HAL_GetTick(); // Reset start time
+            // Low-rate statements, printing, communications, etc.
+            float timeRun = (float)HAL_GetTick() / 1000.0;
+            YEEP144_DebugUART_printf("%f,%f,%f,%f\r\n", 
+            timeRun, distanceIR0, US1dist, US2dist);
 
-        float US1dist = UltrasonicReadings(0);
+        }
+
         
-        HAL_Delay(10);
-
-        float US2dist = UltrasonicReadings(1);
-        
-        // adds a time measurement to the program
-        float timeRun = (float)HAL_GetTick() / 1000.0;
-
-        //YEEP144_DebugUART_printf("%f,%f,%f,%f\r\n", 
-        //    timeRun, distanceIR0, US1dist, US2dist);
-
+        HAL_Delay(10); // Short delay for multithreadings
     }
 
 }

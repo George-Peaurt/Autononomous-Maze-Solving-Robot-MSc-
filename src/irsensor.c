@@ -14,5 +14,4 @@ float IrInitalisation() {
     // Initalising the I2C.
     YEEP144_I2C_Init();
     YEEP144_I2C_MuxSelect(0);
-
 }
