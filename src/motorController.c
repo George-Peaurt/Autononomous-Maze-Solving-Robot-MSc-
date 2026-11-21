@@ -32,11 +32,11 @@ void InitalisationMotors() {
     // Start the motors at 0 -> make this an individual function
     // Always good principal to start the robot at speed 0 -> make this in the initalisation function.
     YEEP144_DCMotor_SetSpeed(DCMOTOR3, DCMOTOR_MIN_SPEED);
-    YEEP144_DCMotor_SetSpeed(DCMOTOR4, DCMOTOR_MIN_SPEED);
+    YEEP144_DCMotor_SetSpeed(DCMOTOR1, DCMOTOR_MIN_SPEED);
 
     // DCMOTOR_CCW on left side is forward
     // DCMOTOR_CW on right side is forward (opposite will do the opposite)
     YEEP144_DCMotor_SetDirection(DCMOTOR3, DCMOTOR_STOP);
-    YEEP144_DCMotor_SetDirection(DCMOTOR4, DCMOTOR_STOP);
+    YEEP144_DCMotor_SetDirection(DCMOTOR1, DCMOTOR_STOP);
 
 }

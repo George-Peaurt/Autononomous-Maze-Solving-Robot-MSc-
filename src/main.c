@@ -15,19 +15,29 @@
 #include "ultrasonic.h"
 #include "irsensor.h"
 #include "system_init.h"
+#include "motorController.h"
 
 uint32_t timeStartms = 0;
 int main(void){
     timeStartms = HAL_GetTick(); // Get the initial start time
     // Initalisation statements
     Initalisation();
+
     YEEP144_Encoder3_Init();
-    YEEP144_Encoder4_Init();
+    YEEP144_Encoder1_Init();
+
     uint8_t RxData[32] = {0};
 
     // Initalise current speed and set speed
     uint16_t currentSpeed = 0;
     uint16_t setSpeed = 0;
+
+    // Initalise 2 different conditions for encoders.
+    int16_t currCounts3 = 0;
+    int16_t prevCounts3 = 0;
+
+    int16_t currCounts1 = 0;
+    int16_t prevCounts1 = 0;
 
     YEEP144_DebugUART_printf("time,IR0,US1,US2\r\n");
     while(1) {
@@ -51,33 +61,33 @@ int main(void){
         switch(RxData[0]) {
             case ' ': // Stop with space
                 YEEP144_DCMotor_SetSpeed(DCMOTOR3, 0);
-                YEEP144_DCMotor_SetSpeed(DCMOTOR4, 0);
+                YEEP144_DCMotor_SetSpeed(DCMOTOR1, 0);
                 YEEP144_DCMotor_SetDirection(DCMOTOR3, DCMOTOR_STOP);
-                YEEP144_DCMotor_SetDirection(DCMOTOR3, DCMOTOR_STOP);
+                YEEP144_DCMotor_SetDirection(DCMOTOR1, DCMOTOR_STOP);
                 break;
             case 's': // Reverse with 's'
                 YEEP144_DCMotor_SetSpeed(DCMOTOR3, DCMOTOR_MAX_SPEED/2);
-                YEEP144_DCMotor_SetSpeed(DCMOTOR4, DCMOTOR_MAX_SPEED/2);
+                YEEP144_DCMotor_SetSpeed(DCMOTOR1, DCMOTOR_MAX_SPEED/2);
                 YEEP144_DCMotor_SetDirection(DCMOTOR3, DCMOTOR_CW);
-                YEEP144_DCMotor_SetDirection(DCMOTOR4, DCMOTOR_CCW);
+                YEEP144_DCMotor_SetDirection(DCMOTOR1, DCMOTOR_CCW);
                 break;
             case 'w': // Forward with 'w'
                 YEEP144_DCMotor_SetSpeed(DCMOTOR3, DCMOTOR_MAX_SPEED/2);
-                YEEP144_DCMotor_SetSpeed(DCMOTOR4, DCMOTOR_MAX_SPEED/2);
+                YEEP144_DCMotor_SetSpeed(DCMOTOR1, DCMOTOR_MAX_SPEED/2);
                 YEEP144_DCMotor_SetDirection(DCMOTOR3, DCMOTOR_CCW);
-                YEEP144_DCMotor_SetDirection(DCMOTOR4, DCMOTOR_CW);
+                YEEP144_DCMotor_SetDirection(DCMOTOR1, DCMOTOR_CW);
                 break;
             case 'a': // Left with 'a'
                 YEEP144_DCMotor_SetSpeed(DCMOTOR3, DCMOTOR_MAX_SPEED/2);
-                YEEP144_DCMotor_SetSpeed(DCMOTOR4, DCMOTOR_MAX_SPEED/2);
+                YEEP144_DCMotor_SetSpeed(DCMOTOR1, DCMOTOR_MAX_SPEED/2);
                 YEEP144_DCMotor_SetDirection(DCMOTOR3, DCMOTOR_CW);
-                YEEP144_DCMotor_SetDirection(DCMOTOR4, DCMOTOR_CW);
+                YEEP144_DCMotor_SetDirection(DCMOTOR1, DCMOTOR_CW);
                 break;
             case 'd': // Right with 'd'
                 YEEP144_DCMotor_SetSpeed(DCMOTOR3, DCMOTOR_MAX_SPEED/2);
-                YEEP144_DCMotor_SetSpeed(DCMOTOR4, DCMOTOR_MAX_SPEED/2);
+                YEEP144_DCMotor_SetSpeed(DCMOTOR1, DCMOTOR_MAX_SPEED/2);
                 YEEP144_DCMotor_SetDirection(DCMOTOR3, DCMOTOR_CCW);
-                YEEP144_DCMotor_SetDirection(DCMOTOR4, DCMOTOR_CCW);
+                YEEP144_DCMotor_SetDirection(DCMOTOR1, DCMOTOR_CCW);
                 break;
         }
         // Move this section to the top. So that the reading for anyone but my ass can understand it.
@@ -88,6 +98,20 @@ int main(void){
         if (timeElapsedms > 1000) {
             timeStartms = HAL_GetTick(); // Reset start time
             // Low-rate statements, printing, communications, etc.
+            uint16_t enc3 = YEEP144_Encoder3_Get();
+            uint16_t enc1 = YEEP144_Encoder1_Get();
+
+            currCounts3 = enc3;
+            currCounts1 = enc1;
+
+            int16_t delta3 = (int16_t)(currCounts3 - prevCounts3);
+            int16_t delta4 = (int16_t)(currCounts1 - prevCounts1);
+            
+            prevCounts3 = currCounts3;
+            prevCounts1 = currCounts1;
+            
+            YEEP144_DebugUART_printf("Encoder 3: %d\tEncoder 4:%d\r\n", delta3, delta4);
+
             float timeRun = (float)HAL_GetTick() / 1000.0;
             YEEP144_DebugUART_printf("%f,%f,%f,%f\r\n", 
             timeRun, distanceIR0, US1dist, US2dist);
