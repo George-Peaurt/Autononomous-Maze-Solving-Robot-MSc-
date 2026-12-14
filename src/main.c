@@ -10,6 +10,12 @@
 #include "YEEP144_DebugUART.h"
 #include "stm32h5xx_hal_uart_ex.h"
 #include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+
+#include "YEEP144_PiSPI.h"
+#include <stdbool.h>
+#include "YEEP144_PushButton.h"
 
 // user made header files
 #include "ultrasonic.h"
@@ -17,11 +23,17 @@
 #include "system_init.h"
 #include "motorController.h"
 
+
 uint32_t timeStartms = 0;
+volatile bool spiNew = false, greenPressed = false;
+void YEEP144_PiSPI_RxCallBack(void){ spiNew = true; }
+void YEEP144_PushButton_GreenCallback(void){ greenPressed = true; }
 int main(void){
     timeStartms = HAL_GetTick(); // Get the initial start time
     // Initalisation statements
     Initalisation();
+
+    YEEP144_PiSPI_Init();
 
     YEEP144_Encoder3_Init();
     YEEP144_Encoder1_Init();
@@ -39,9 +51,12 @@ int main(void){
     int16_t currCounts1 = 0;
     int16_t prevCounts1 = 0;
 
-    YEEP144_DebugUART_printf("time,IR0,US1,US2\r\n");
-    while(1) {
+    YEEP144_PushButton_GreenInit();
+    YEEP144_PiSPI_LoadTx();
+    uint32_t lastSpi = 0;
 
+    printf("time,IR0,US1,US2\r\n");
+    while(1) {
         float distanceIR0 = IrSensorReadings();
         float US1dist = UltrasonicReadings(0);
         
@@ -49,12 +64,25 @@ int main(void){
 
         float US2dist = UltrasonicReadings(1);
 
+        if (spiNew) {
+            spiNew = false;
+            lastSpi = HAL_GetTick();
+            RxData[0] = PiSPIRxBuf[0];
+            memcpy(&PiSPITxBuf[0], &distanceIR0, 4);
+            memcpy(&PiSPITxBuf[4], &US1dist, 4);
+            memcpy(&PiSPITxBuf[8], &US2dist, 4);
+            PiSPITxBuf[12] = greenPressed;
+            greenPressed = false;
+            YEEP144_PiSPI_LoadTx();
+        }
+        if (lastSpi && HAL_GetTick() - lastSpi > 500) RxData[0] = ' '; // Pi lost: stop
+        
         // RecieveToIdle() function requires a variable to which it can place 
         // the resize of the received data
         uint16_t RxLen = 0;
 
         // last value acts as a 1 second buffer, so dont need to do a delay
-        uint8_t err = HAL_UARTEx_ReceiveToIdle(&huart3, RxData, 32, &RxLen, 1000);
+        uint8_t err = HAL_UARTEx_ReceiveToIdle(&huart3, RxData, 32, &RxLen, 10);
 
         // Smooth out the movement for the robot. 
         // Change the speed dynamically, then add feedback from sensors, say if the sensor is getting closer within a range slow donw
@@ -110,11 +138,13 @@ int main(void){
             prevCounts3 = currCounts3;
             prevCounts1 = currCounts1;
             
-            YEEP144_DebugUART_printf("Encoder 3: %d\tEncoder 4:%d\r\n", delta3, delta4);
+            printf("Encoder 3: %d\tEncoder 4:%d\r\n", delta3, delta4);
 
             float timeRun = (float)HAL_GetTick() / 1000.0;
-            YEEP144_DebugUART_printf("%f,%f,%f,%f\r\n", 
+            printf("%f,%f,%f,%f\r\n", 
             timeRun, distanceIR0, US1dist, US2dist);
+        
+            // Lab 6 has lots of interesting things on communication, add more functionality when required to do so.
 
         }
 
